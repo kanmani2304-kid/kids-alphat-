@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ABC Match Game</title>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", sans-serif;
+    background: linear-gradient(180deg, #a1e3ff 0%, #fff6b7 100%);
+    min-height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  h1 {
+    text-align: center;
+    margin: 10px 0 4px;
+    color: #ff5e8a;
+    font-size: 2.2rem;
+    text-shadow: 2px 2px 0 #fff;
+  }
+
+  .top-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+    font-size: 1.3rem;
+    color: #444;
+  }
+
+  button {
+    font-family: inherit;
+    font-size: 1.1rem;
+    padding: 8px 18px;
+    border: none;
+    border-radius: 20px;
+    background: #ff9f1c;
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #c97800;
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #c97800; }
+
+  /* ---------- Letter tray (stays at top while scrolling) ---------- */
+  #tray {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    margin: 10px;
+    background: rgba(255,255,255,0.85);
+    border-radius: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    min-height: 80px;
+  }
+
+  .letter {
+    width: 56px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    font-weight: bold;
+    color: white;
+    border-radius: 14px;
+    cursor: grab;
+    touch-action: none;
+    box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+    transition: transform 0.15s;
+  }
+  .letter:hover { transform: scale(1.1); }
+
+  .letter.dragging {
+    position: fixed;
+    z-index: 1000;
+    transform: scale(1.3) rotate(-5deg);
+    cursor: grabbing;
+    pointer-events: none;
+    transition: none;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+  }
+
+  .placeholder {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    background: rgba(0,0,0,0.08);
+  }
+
+  .shake { animation: shake 0.4s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-10px); }
+    75% { transform: translateX(10px); }
+  }
+
+  /* ---------- Picture cards ---------- */
+  #board {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 14px;
+    padding: 10px 16px 40px;
+    max-width: 1200px;
+    margin: auto;
+  }
+
+  .card {
+    background: white;
+    border-radius: 20px;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.1);
+  }
+
+  .picture { text-align: center; }
+  .emoji { font-size: 3.2rem; line-height: 1; }
+  .word { font-size: 0.95rem; color: #555; margin-top: 4px; }
+
+  .slot {
+    width: 60px;
+    height: 60px;
+    border: 4px dashed #bbb;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .slot.hover { border-color: #ff9f1c; background: #fff3d6; transform: scale(1.1); }
+  .slot.filled { border: 4px solid #4caf50; background: #e8f9e9; }
+  .slot.filled .letter { cursor: default; box-shadow: none; }
+  .card.done { animation: pop 0.5s; }
+  @keyframes pop {
+    50% { transform: scale(1.15); }
+  }
+
+  /* ---------- Red flash for wrong answer ---------- */
+  #redFlash {
+    position: fixed;
+    inset: 0;
+    background: red;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 900;
+  }
+  #redFlash.show { animation: flash 0.6s; }
+  @keyframes flash {
+    0% { opacity: 0; }
+    30% { opacity: 0.35; }
+    100% { opacity: 0; }
+  }
+
+  /* ---------- Confetti ---------- */
+  .confetti {
+    position: fixed;
+    pointer-events: none;
+    z-index: 1100;
+    font-size: 24px;
+  }
+
+  /* ---------- Happy message ---------- */
+  #message {
+    position: fixed;
+    top: 40%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0);
+    font-size: 3rem;
+    color: #ff5e8a;
+    background: white;
+    padding: 20px 40px;
+    border-radius: 30px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    z-index: 1200;
+    pointer-events: none;
+    transition: transform 0.3s;
+    text-align: center;
+  }
+  #message.show { transform: translate(-50%, -50%) scale(1); }
+
+  nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:8px}
+  nav button.on{background:#6a4cff;box-shadow:0 4px 0 #3f28b8}
+  #play{max-width:520px;margin:12px auto;padding:18px;background:#fff;border-radius:24px;text-align:center;color:#333}
+  #play h2{margin:0 0 10px;font-size:1.4rem}
+  .big{font-size:3.4rem;line-height:1.3;margin:8px 0}
+  .row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:14px 0}
+  .opt{min-width:72px;min-height:72px;font-size:2rem;background:#3a86ff;box-shadow:0 4px 0 #2459ad}
+  .opt.shape{background:#eef4ff}
+  [hidden]{display:none!important}
+  button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  @media (max-width:600px){
+    h1{font-size:1.5rem}
+    nav button{flex:1 1 28%;padding:10px 4px;font-size:1rem}
+    #play{margin:8px;padding:12px}
+    .big{font-size:3rem}
+    .opt{width:28%;min-height:80px;font-size:2.4rem}
+  }
+  .targets{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .target{border:4px dashed #bbb;border-radius:18px;padding:6px;font-size:3.4rem;min-height:104px}
+  .target small{display:block;font-size:1rem}
+  .target.ok{border:4px solid #4caf50;background:#e8f9e9}
+  .shadow{filter:brightness(0);opacity:.25}
+  .piece{position:relative;width:68px;height:68px;display:flex;align-items:center;justify-content:center;font-size:2.6rem;font-weight:bold;color:#3a1c9c;background:#fff3d6;border-radius:16px;box-shadow:0 4px 0 #c97800;cursor:grab;touch-action:none}
+  html,body{overscroll-behavior:none}
+  #full{display:block;margin:0 auto 4px}
+</style>
+</head>
+<body>
+
+<h1>🌈 Kids Learning Games 🌈</h1>
+<button id="full">⛶ Full screen</button>
+<nav id="nav"></nav>
+<div id="play" hidden></div>
+<div class="top-bar">
+  <div>⭐ Score: <span id="score">0</span> / 26</div>
+  <button onclick="startGame()">🔄 Play Again</button>
+</div>
+
+<div id="tray"></div>
+<div id="board"></div>
+
+<div id="redFlash"></div>
+<div id="message"></div>
+
+<script>
+  const WORDS = [["A", [["🍎", "Apple"], ["🐜", "Ant"], ["✈️", "Airplane"]]], ["B", [["⚽", "Ball"], ["🍌", "Banana"], ["🦋", "Butterfly"]]], ["C", [["🐱", "Cat"], ["🚗", "Car"], ["🎂", "Cake"]]], ["D", [["🐶", "Dog"], ["🦆", "Duck"], ["🥁", "Drum"]]], ["E", [["🐘", "Elephant"], ["🥚", "Egg"], ["🦅", "Eagle"]]], ["F", [["🐟", "Fish"], ["🐸", "Frog"], ["🌸", "Flower"]]], ["G", [["🍇", "Grapes"], ["🐐", "Goat"], ["🎸", "Guitar"]]], ["H", [["🏠", "House"], ["🎩", "Hat"], ["🐴", "Horse"]]], ["I", [["🍦", "Ice cream"], ["🏝️", "Island"], ["🐛", "Insect"]]], ["J", [["🧃", "Juice"], ["👖", "Jeans"], ["🕹️", "Joystick"]]], ["K", [["🪁", "Kite"], ["🔑", "Key"], ["🦘", "Kangaroo"]]], ["L", [["🦁", "Lion"], ["🍋", "Lemon"], ["🍃", "Leaf"]]], ["M", [["🐵", "Monkey"], ["🌙", "Moon"], ["🥭", "Mango"]]], ["N", [["👃", "Nose"], ["🪺", "Nest"], ["📓", "Notebook"]]], ["O", [["🍊", "Orange"], ["🦉", "Owl"], ["🐙", "Octopus"]]], ["P", [["🐧", "Penguin"], ["🐼", "Panda"], ["✏️", "Pencil"]]], ["Q", [["👸", "Queen"], ["❓", "Question"], ["👑", "Queen’s crown"]]], ["R", [["🐰", "Rabbit"], ["🚀", "Rocket"], ["🤖", "Robot"]]], ["S", [["☀️", "Sun"], ["⭐", "Star"], ["🐍", "Snake"]]], ["T", [["🌳", "Tree"], ["🐯", "Tiger"], ["🚂", "Train"]]], ["U", [["☂️", "Umbrella"], ["🦄", "Unicorn"], ["⬆️", "Up"]]], ["V", [["🎻", "Violin"], ["🚐", "Van"], ["🌋", "Volcano"]]], ["W", [["🍉", "Watermelon"], ["🐳", "Whale"], ["⌚", "Watch"]]], ["X", [["🎄", "Xmas-tree"], ["🦴", "X-ray"]]], ["Y", [["🪀", "Yo-yo"], ["🧶", "Yarn"], ["⛵", "Yacht"]]], ["Z", [["🦓", "Zebra"], ["0️⃣", "Zero"], ["🤐", "Zip"]]]];
+  const pickItems = () => WORDS.map(([l, o]) => { const [e, w] = o[Math.random() * o.length | 0]; return [l, e, w]; });
+  let items = pickItems();
+
+  const colors = ["#ff5e8a","#ff9f1c","#2ec4b6","#6a4cff","#e71d36","#3a86ff","#8ac926","#fb5607"];
+  const tray = document.getElementById("tray");
+  const board = document.getElementById("board");
+  let score = 0;
+
+  function shuffle(arr) {
+    return arr.map(a => [Math.random(), a]).sort((a,b) => a[0]-b[0]).map(a => a[1]);
+  }
+
+  function startGame() {
+    score = 0;
+    items = pickItems();
+    document.getElementById("score").textContent = 0;
+    tray.innerHTML = "";
+    board.innerHTML = "";
+
+    // Picture cards in A-Z order
+    items.forEach(([letter, emoji, word]) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div class="picture">
+          <div class="emoji">${emoji}</div>
+          <div class="word">${word}</div>
+        </div>
+        <div class="slot" data-letter="${letter}"></div>`;
+      board.appendChild(card);
+    });
+
+    // Letters shuffled in the tray
+    shuffle(items).forEach(([letter], i) => {
+      const el = document.createElement("div");
+      el.className = "letter";
+      el.textContent = letter;
+      el.dataset.letter = letter;
+      el.style.background = colors[i % colors.length];
+      el.addEventListener("pointerdown", startDrag);
+      tray.appendChild(el);
+    });
+  }
+
+  /* ---------- Drag & Drop (mouse + touch) ---------- */
+  let dragEl = null, placeholder = null, offsetX = 0, offsetY = 0, lastSlot = null;
+  let lastY = 0, scrollTimer = null;
+
+  function startDrag(e) {
+    const el = e.currentTarget;
+    if (el.parentElement.classList.contains("slot")) return; // already placed
+    e.preventDefault();
+
+    const rect = el.getBoundingClientRect();
+    offsetX = e.clientX - rect.left;
+    offsetY = e.clientY - rect.top;
+
+    placeholder = document.createElement("div");
+    placeholder.className = "placeholder";
+    el.replaceWith(placeholder);
+    document.body.appendChild(el);
+
+    dragEl = el;
+    dragEl.classList.add("dragging");
+    moveTo(e.clientX, e.clientY);
+
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", endDrag);
+    document.addEventListener("pointercancel", endDrag);
+    scrollTimer = setInterval(autoScroll, 20);
+  }
+
+  function moveTo(x, y) {
+    dragEl.style.left = (x - offsetX) + "px";
+    dragEl.style.top = (y - offsetY) + "px";
+  }
+
+  function onMove(e) {
+    if (!dragEl) return;
+    moveTo(e.clientX, e.clientY);
+    lastY = e.clientY;
+
+    const slot = getSlotAt(e.clientX, e.clientY);
+    if (lastSlot && lastSlot !== slot) lastSlot.classList.remove("hover");
+    if (slot && !slot.classList.contains("filled")) slot.classList.add("hover");
+    lastSlot = slot;
+  }
+
+  // Scroll the page when dragging near the bottom/top edge
+  function autoScroll() {
+    if (!dragEl) return;
+    const edge = 70;
+    if (lastY > window.innerHeight - edge) window.scrollBy(0, 12);
+    else if (lastY < edge + tray.offsetHeight && window.scrollY > 0) window.scrollBy(0, -12);
+  }
+
+  function getSlotAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    return el ? el.closest(".slot") : null;
+  }
+
+  function endDrag(e) {
+    if (!dragEl) return;
+    document.removeEventListener("pointermove", onMove);
+    document.removeEventListener("pointerup", endDrag);
+    document.removeEventListener("pointercancel", endDrag);
+    clearInterval(scrollTimer);
+    if (lastSlot) lastSlot.classList.remove("hover");
+
+    const slot = getSlotAt(e.clientX, e.clientY);
+    dragEl.classList.remove("dragging");
+    dragEl.style.left = dragEl.style.top = "";
+
+    if (slot && !slot.classList.contains("filled")) {
+      if (slot.dataset.letter === dragEl.dataset.letter) {
+        // ✅ Correct
+        slot.appendChild(dragEl);
+        slot.classList.add("filled");
+        slot.parentElement.classList.add("done");
+        placeholder.remove();
+        correct(slot, dragEl.dataset.letter);
+      } else {
+        // ❌ Wrong
+        placeholder.replaceWith(dragEl);
+        wrong(dragEl);
+      }
+    } else {
+      // Dropped somewhere else -> go back
+      placeholder.replaceWith(dragEl);
+    }
+
+    dragEl = null;
+    placeholder = null;
+    lastSlot = null;
+  }
+
+  /* ---------- Happy / Sad effects ---------- */
+  function correct(slot, letter) {
+    score++;
+    document.getElementById("score").textContent = score;
+
+    const r = slot.getBoundingClientRect();
+    confetti(r.left + r.width / 2, r.top + r.height / 2, 35);
+    playTone([523, 659, 784]);
+
+    const item = items.find(i => i[0] === letter);
+    speak(`${letter} for ${item[2]}!`);
+
+    const cheers = ["Great job! 🎉", "Awesome! ⭐", "Super! 🌟", "Yay! 🥳", "Well done! 👏"];
+    showMessage(cheers[Math.floor(Math.random() * cheers.length)], 900);
+
+    if (score === items.length) {
+      setTimeout(() => {
+        showMessage("🏆 You did it! 🏆<br>All letters matched!", 4000);
+        speak("Hooray! You matched all the letters!");
+        for (let i = 0; i < 6; i++) {
+          setTimeout(() => confetti(Math.random() * innerWidth, innerHeight / 3, 50), i * 300);
+        }
+      }, 1000);
+    }
+  }
+
+  function wrong(el) {
+    const flash = document.getElementById("redFlash");
+    flash.classList.remove("show");
+    void flash.offsetWidth; // restart animation
+    flash.classList.add("show");
+
+    el.classList.remove("shake");
+    void el.offsetWidth;
+    el.classList.add("shake");
+
+    playTone([200, 150], "sawtooth");
+    speak("Oops! Try again");
+  }
+
+  function confetti(x, y, count) {
+    const shapes = ["🎉","⭐","✨","🌟","💖","🎊","🟡","🔵","🟣"];
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement("div");
+      p.className = "confetti";
+      p.textContent = shapes[Math.floor(Math.random() * shapes.length)];
+      document.body.appendChild(p);
+
+      let px = x, py = y;
+      let vx = (Math.random() - 0.5) * 14;
+      let vy = -Math.random() * 14 - 4;
+      let rot = 0, life = 0;
+
+      (function animate() {
+        vy += 0.5;     // gravity
+        px += vx; py += vy;
+        rot += 10; life++;
+        p.style.left = px + "px";
+        p.style.top = py + "px";
+        p.style.transform = `rotate(${rot}deg)`;
+        p.style.opacity = 1 - life / 70;
+        if (life < 70) requestAnimationFrame(animate);
+        else p.remove();
+      })();
+    }
+  }
+
+  let msgTimer;
+  function showMessage(text, time) {
+    const m = document.getElementById("message");
+    m.innerHTML = text;
+    m.classList.add("show");
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(() => m.classList.remove("show"), time);
+  }
+
+  /* ---------- Sounds ---------- */
+  let audioCtx;
+  function playTone(notes, type = "sine") {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        const t = audioCtx.currentTime + i * 0.12;
+        gain.gain.setValueAtTime(0.15, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.25);
+      });
+    } catch (e) {}
+  }
+
+  function speak(text) {
+    if (!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.9;
+    u.pitch = 1.3;
+    speechSynthesis.speak(u);
+  }
+
+  startGame();
+</script>
+<script>
+  const play = document.getElementById("play"), rnd = n => Math.random() * n | 0;
+  const any = a => a[rnd(a.length)];
+  let stars = 0, busy = false, game;
+
+  const LIST = "🐱CAT 🐶DOG ☀️SUN 🚌BUS 🐷PIG 🎩HAT 🐝BEE 🐸FROG 🐟FISH 🎂CAKE 🌳TREE ⭐STAR 🦆DUCK 🌙MOON 🍎APPLE 🚂TRAIN 🦓ZEBRA 🐯TIGER 🍇GRAPE 🏠HOUSE"
+    .split(" ").map(x => [x.replace(/[A-Z]/g, ""), x.replace(/[^A-Z]/g, "")]);
+  const SHAPES = {
+    Circle: '<circle cx="30" cy="30" r="26"/>',
+    Square: '<rect x="6" y="6" width="48" height="48"/>',
+    Rectangle: '<rect x="2" y="16" width="56" height="28"/>',
+    Triangle: '<path d="M30 4 58 54H2Z"/>',
+    Star: '<path d="M30 2l8 19 20 2-15 14 4 21-17-11-17 11 4-21L2 23l20-2Z"/>',
+    Heart: '<path d="M30 55C-14 26 12-6 30 16 48-6 74 26 30 55Z"/>',
+    Diamond: '<path d="M30 2 54 30 30 58 6 30Z"/>'
+  };
+  const svg = n => `<svg width="56" height="56" viewBox="0 0 60 60" fill="${any(colors)}" aria-label="${n}">${SHAPES[n]}</svg>`;
+
+  // right answer plus 2 different wrong ones, shuffled
+  function choices(ans, pool) {
+    const set = new Set([ans]);
+    while (set.size < 3) set.add(any(pool));
+    return shuffle([...set]);
+  }
+
+  function screen(title, body) {
+    play.innerHTML = `<div>⭐ Stars: <span id="stars">${stars}</span></div><h2>${title}</h2>${body}`;
+  }
+  function win(say) {
+    busy = true; stars++;
+    document.getElementById("stars").textContent = stars;
+    confetti(innerWidth / 2, innerHeight / 2, 30);
+    playTone([523, 659, 784]); speak(say);
+    const current = game;
+    setTimeout(() => { busy = false; if (game === current) game(); }, 1600);
+  }
+
+  function quiz(title, picture, ans, pool, label, say, onRight) {
+    screen(title, `<div class="big">${picture}</div><div class="row"></div>`);
+    choices(ans, pool).forEach(v => {
+      const b = document.createElement("button");
+      b.className = "opt" + (SHAPES[v] ? " shape" : "");
+      b.innerHTML = label(v);
+      b.onclick = () => { if (busy) return; if (v !== ans) return wrong(b);
+        if (onRight) onRight();
+        win(say); };
+      play.querySelector(".row").appendChild(b);
+    });
+    speak(title);
+  }
+
+  let abcAt = 0;
+  let dragAt = 0;
+  function draggable(el, onDrop) {
+    let x, y;
+    const move = e => el.style.transform = `translate(${e.clientX - x}px, ${e.clientY - y}px) scale(1.15)`;
+    const reset = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; el.style.transform = el.style.pointerEvents = el.style.zIndex = ""; };
+    el.onpointerdown = e => {
+      if (busy) return;
+      e.preventDefault();
+      x = e.clientX; y = e.clientY;
+      el.setPointerCapture(e.pointerId);
+      el.style.zIndex = 20;
+      el.onpointermove = move;
+      el.onpointercancel = reset;
+      el.onpointerup = up => {
+        el.style.pointerEvents = "none";
+        const hit = document.elementFromPoint(up.clientX, up.clientY);
+        reset();
+        const target = hit && hit.closest(".target");
+        if (target) onDrop(target);
+      };
+    };
+  }
+
+  // stage 0: picture onto its shadow, stage 1: letter onto the picture
+  function dragRound(set, stage) {
+    screen(stage ? "Now drag each letter to its picture" : "Drag each picture to its shadow",
+      `<div class="targets"></div><div class="row pieces"></div>`);
+    let left = set.length;
+    const targets = play.querySelector(".targets"), pieces = play.querySelector(".pieces");
+    shuffle(set).forEach(([letter, pic, word]) => {
+      const t = document.createElement("div");
+      t.className = "target"; t.dataset.key = letter;
+      t.innerHTML = `<div class="${stage ? "" : "shadow"}">${pic}</div><small>${stage ? word : "?"}</small>`;
+      targets.appendChild(t);
+    });
+    shuffle(set).forEach(([letter, pic, word]) => {
+      const el = document.createElement("div");
+      el.className = "piece"; el.textContent = stage ? letter : pic;
+      pieces.appendChild(el);
+      draggable(el, t => {
+        if (t.classList.contains("ok")) return;
+        if (t.dataset.key !== letter) return wrong(el);
+        t.classList.add("ok");
+        t.innerHTML = `<div>${pic}</div><small>${stage ? letter + " for " : ""}${word}</small>`;
+        el.style.visibility = "hidden";
+        speak(stage ? `${letter} for ${word}` : word);
+        playTone([523, 784]);
+        if (--left) return;
+        if (!stage) {
+          busy = true;
+          setTimeout(() => { busy = false; if (play.contains(t)) dragRound(set, 1); }, 1200);
+        } else { dragAt += 4; win("Great matching!"); }
+      });
+    });
+  }
+
+  const nums = [1,2,3,4,5,6,7,8,9,10];
+  const GAMES = {
+    "🔤 ABC": () => {
+      if (abcAt === items.length) { abcAt = 0; items = pickItems(); }
+      const [letter, pic, word] = items[abcAt];
+      quiz(`Which letter starts ${word}?`, `${pic}<br>${word}`, letter, items.map(x => x[0]), v => v,
+        `${letter} for ${word}`, () => abcAt++);
+      play.insertAdjacentHTML("beforeend", `<div>${abcAt + 1} of ${items.length}</div>`);
+    },
+    "🖐️ Drag": () => {
+      if (dragAt >= items.length) { dragAt = 0; items = pickItems(); }
+      // the last round borrows from the start so it still has 4
+      dragRound([...items, ...items].slice(dragAt, dragAt + 4), 0);
+    },
+    "🧩 Words": function words() {
+      const [pic, word] = any(LIST);
+      let mix; do { mix = shuffle([...word]); } while (mix.join("") === word);
+      let typed = 0;
+      screen("Spell the word", `<div class="big">${pic}</div><div class="big" id="ans">${"_ ".repeat(word.length)}</div><div class="row"></div>`);
+      mix.forEach(ch => {
+        const b = document.createElement("button");
+        b.className = "opt"; b.textContent = ch;
+        b.onclick = () => {
+          if (busy) return;
+          if (ch !== word[typed]) return wrong(b);
+          typed++; b.style.visibility = "hidden"; speak(ch);
+          document.getElementById("ans").textContent = word.slice(0, typed) + " _".repeat(word.length - typed);
+          if (typed === word.length) win(`${word.toLowerCase()}! Well done`);
+        };
+        play.querySelector(".row").appendChild(b);
+      });
+    },
+    "❓ Missing": () => {
+      const [pic, word] = any(LIST), i = rnd(word.length);
+      quiz("Find the missing letter", `${pic}<br>${word.slice(0,i)}_${word.slice(i+1)}`, word[i], [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"], v => v, word.toLowerCase());
+    },
+    "🔢 Count": () => {
+      const n = 1 + rnd(10), e = any(["🍎","🎈","🐥","🍓","🚗","🌼"]);
+      quiz("How many can you count?", e.repeat(n), n, nums, v => v, `Yes, ${n}`);
+    },
+    "➕ Add": () => {
+      const a = 1 + rnd(5), b = 1 + rnd(5), e = any(["🍪","🐠","🎁"]);
+      quiz("Add them together", `${e.repeat(a)}<br>➕<br>${e.repeat(b)}`, a + b, nums, v => v, `${a} plus ${b} is ${a+b}`);
+    },
+    "🔷 Shapes": () => {
+      const n = any(Object.keys(SHAPES));
+      quiz(`Tap the ${n}`, "🔍", n, Object.keys(SHAPES), svg, `${n}! Correct`);
+    }
+  };
+
+  const abcParts = [document.querySelector(".top-bar"), tray, board];
+  Object.entries(GAMES).forEach(([name, fn], i) => {
+    const b = document.createElement("button");
+    b.textContent = name; if (!i) b.className = "on";
+    b.onclick = () => {
+      document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+      
+      play.hidden = false; game = fn; busy = false;
+      fn();
+    };
+    document.getElementById("nav").appendChild(b);
+  });
+  abcParts.forEach(p => p.hidden = true);
+  document.querySelector("nav button").click();
+</script>
+<script>
+  const full = document.getElementById("full"), root = document.documentElement;
+  if (!root.requestFullscreen) full.hidden = true;
+  full.onclick = () => document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen().catch(() => {});
+  document.addEventListener("fullscreenchange", () =>
+    full.textContent = document.fullscreenElement ? "✖ Exit full screen" : "⛶ Full screen");
+  // stop the page itself moving while a picture or letter is being dragged
+  document.addEventListener("touchmove", e => { if (e.target.closest(".piece")) e.preventDefault(); }, { passive: false });
+</script>
+</body>
+</html>
